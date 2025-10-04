@@ -21,7 +21,11 @@ func DefaultPath() (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// fmt.Println(dir)
+	// /Users/davecdavelydesdale/Library/Application Support
 	dir = filepath.Join(dir, "todo")
+	// fmt.Println(dir)
+	// /Users/davecdavelydesdale/Library/Application Support/todo
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return "", err
 	}
@@ -44,6 +48,27 @@ func (s Store) Load() ([]Task, error) {
 		return nil, fmt.Errorf("decode %s: %w", s.Path, err)
 	}
 	return tasks, nil
+}
+
+func (s Store) List(includeDone bool) ([]Task, error) {
+	tasks, err := s.Load()
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Task, 0, len(tasks))
+	for _, t := range tasks {
+		if includeDone || !t.Done {
+			out = append(out, t)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		// Pending first, then by creation time
+		if out[i].Done != out[j].Done {
+			return !out[i].Done && out[j].Done
+		}
+		return out[i].CreatedAt.Before(out[j].CreatedAt)
+	})
+	return out, nil
 }
 
 func (s Store) Save(tasks []Task) error {
@@ -128,27 +153,6 @@ func (s Store) Delete(id int) (bool, error) {
 		return false, err
 	}
 	return true, nil
-}
-
-func (s Store) List(includeDone bool) ([]Task, error) {
-	tasks, err := s.Load()
-	if err != nil {
-		return nil, err
-	}
-	out := make([]Task, 0, len(tasks))
-	for _, t := range tasks {
-		if includeDone || !t.Done {
-			out = append(out, t)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
-		// Pending first, then by creation time
-		if out[i].Done != out[j].Done {
-			return !out[i].Done && out[j].Done
-		}
-		return out[i].CreatedAt.Before(out[j].CreatedAt)
-	})
-	return out, nil
 }
 
 func (s Store) ClearCompleted() (int, error) {
